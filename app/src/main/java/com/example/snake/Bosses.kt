@@ -1,4 +1,4 @@
-package com.snake.two
+package com.example.snake
 
 /** Боссы: вид, снаряд и параметры отрисовки */
 object Bosses {
