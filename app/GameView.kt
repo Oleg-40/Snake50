@@ -83,7 +83,9 @@ class GameView @JvmOverloads constructor(
             foodX = Random.nextInt(cols)
             foodY = Random.nextInt(rows)
         } while (snake.any { it.first == foodX && it.second == foodY })
-    }    fun turn(newDir: Int) {
+    }
+
+    fun turn(newDir: Int) {
         // запрещаем разворот на 180°
         val opposite = when (newDir) {
             UP -> DOWN
@@ -123,9 +125,7 @@ class GameView @JvmOverloads constructor(
         } else {
             snake.removeLast()
         }
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+    }    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         cell = (w / cols).toFloat()
     }
@@ -137,6 +137,8 @@ class GameView @JvmOverloads constructor(
         val drawH = (rows * cell).toInt()
         val top = ((height - drawH) / 2).coerceAtLeast(0)
 
+        drawGrid(canvas, top)
+
         // еда
         paint.color = Color.parseColor("#EF4444")
         canvas.drawRect(
@@ -145,10 +147,8 @@ class GameView @JvmOverloads constructor(
         )
 
         // змея
-        paint.color = if (alive) Color.parseColor("#22C55E") else Color.parseColor("#6B7280")
         for (i in snake.indices) {
             val c = snake[i]
-            val shade = if (i == 0) 1.0f else 0.65f
             paint.color = Color.parseColor(if (i == 0) "#22C55E" else "#16A34A")
             canvas.drawRect(
                 c.first * cell, top + c.second * cell,
@@ -162,6 +162,27 @@ class GameView @JvmOverloads constructor(
             paint.textAlign = Paint.Align.CENTER
             canvas.drawText("Game Over", width / 2f, height / 2f, paint)
         }
+    }
+
+    private fun drawGrid(canvas: Canvas, top: Int) {
+        if (cell <= 0f) return
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        paint.color = Color.parseColor("#243244")
+
+        val bottom = top + rows * cell
+        for (c in 0..cols) {
+            val x = c * cell
+            canvas.drawLine(x, top.toFloat(), x, bottom, paint)
+        }
+        for (r in 0..rows) {
+            val y = top + r * cell
+            canvas.drawLine(0f, y, cols * cell, y, paint)
+        }
+
+        // возвращаем заливку, иначе еда и змея станут контурами
+        paint.style = Paint.Style.FILL
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
