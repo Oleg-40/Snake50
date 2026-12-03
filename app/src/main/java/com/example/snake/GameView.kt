@@ -51,7 +51,7 @@ class GameView @JvmOverloads constructor(
     }
 
     init {
-        paint.isStyle = Paint.Style.FILL
+        paint.style = Paint.Style.FILL
         reset()
     }
 
