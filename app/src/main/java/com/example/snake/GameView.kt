@@ -126,7 +126,8 @@ class GameView @JvmOverloads constructor(
         handler.removeCallbacks(tick)
         score = 0
         onScore?.invoke(score)
-        startLevel(startAtLevel)running = true
+        startLevel(startAtLevel)
+        running = true
         handler.post(tick)
         invalidate()
     }
