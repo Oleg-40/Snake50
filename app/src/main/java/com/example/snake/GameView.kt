@@ -14,6 +14,9 @@ import android.view.View
 import kotlin.math.abs
 import kotlin.random.Random
 
+/** Апельсин: лежит на поле, внутри 40% яд, 60% жизнь. */
+data class Orange(var x: Int, var y: Int, var lifeTicks: Int)
+
 class GameView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : View(context, attrs) {
@@ -54,6 +57,13 @@ class GameView @JvmOverloads constructor(
     private var alive = true
     private var running = false
 
+    // жизни
+    private var lives = 3
+    private var boughtLives = 0
+    private val maxLives = 8
+    private val heartColor = Color.parseColor("#EF4444")
+    private val heartEmpty = Color.parseColor("#3F4450")
+
     // уровни и боссы
     private var level = 1
     private var startAtLevel = 1
@@ -62,6 +72,15 @@ class GameView @JvmOverloads constructor(
     private var tickMs = 240L
     private var boss: Boss? = null
     private val projectiles = mutableListOf<Projectile>()
+
+    // апельсин-сюрприз
+    private var orange: Orange? = null
+    private var eatenOranges = 0
+    private var tickCount = 0L
+    private var poisonTicks = 0
+    private val poisonCells = mutableListOf<Pair<Int, Int>>()
+    private val orangeColor = Color.parseColor("#F97316")
+    private val orangeLeaf = Color.parseColor("#22C55E")
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -74,6 +93,7 @@ class GameView @JvmOverloads constructor(
     var onLevel: ((Int) -> Unit)? = null
     var onEat: (() -> Unit)? = null
     var onDie: (() -> Unit)? = null
+    var onOrange: ((Boolean) -> Unit)? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -106,8 +126,7 @@ class GameView @JvmOverloads constructor(
         handler.removeCallbacks(tick)
         score = 0
         onScore?.invoke(score)
-        startLevel(startAtLevel)
-        running = true
+        startLevel(startAtLevel)running = true
         handler.post(tick)
         invalidate()
     }
@@ -129,9 +148,23 @@ class GameView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setBoughtLives(n: Int) {
+        boughtLives = n.coerceIn(0, 5)
+        lives = (3 + boughtLives).coerceAtMost(maxLives)
+        invalidate()
+    }
+
+    fun getLives(): Int = lives
+
     fun takeCoins(): Int {
         val c = coins
         coins = 0
+        return c
+    }
+
+    fun takeOranges(): Int {
+        val c = eatenOranges
+        eatenOranges = 0
         return c
     }
 
@@ -139,7 +172,12 @@ class GameView @JvmOverloads constructor(
     private fun startLevel(newLevel: Int) {
         level = newLevel
         eaten = 0
+        lives = (3 + boughtLives).coerceAtMost(maxLives)
         projectiles.clear()
+        poisonCells.clear()
+        poisonTicks = 0
+        tickCount = 0L
+        orange = null
         reset()
         boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
         goal = boss?.maxHp ?: (5 + level / 5)
@@ -151,6 +189,7 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun nextLevel() {
+        boughtLives = 0
         startAtLevel = level + 1
         startLevel(level + 1)
     }
@@ -187,6 +226,8 @@ class GameView @JvmOverloads constructor(
         if (!alive) return
         updateBoss()
         updateProjectiles()
+        updateOrange()
+        updatePoison()
     }
 
     private fun moveSnake() {
@@ -221,6 +262,13 @@ class GameView @JvmOverloads constructor(
         } else {
             snake.removeLast()
         }
+
+        val o = orange
+        if (o != null && nx == o.x && ny == o.y) eatOrange(o)
+
+        if (poisonTicks > 0 && poisonCells.any { it.first == nx && it.second == ny }) {
+            die()
+        }
     }
 
     private fun eatApple() {
@@ -239,8 +287,7 @@ class GameView @JvmOverloads constructor(
         }
     }
 
-    private fun updateBoss() {
-        val b = boss ?: return
+    private fun updateBoss() {val b = boss ?: return
         val shot = b.tick()
         if (shot != null) projectiles.add(shot)
     }
@@ -263,11 +310,91 @@ class GameView @JvmOverloads constructor(
         }
     }
 
+    // ---------- апельсин и яд ----------
+    private fun updateOrange() {
+        tickCount++
+        val o = orange
+        if (o != null) {
+            o.lifeTicks--
+            if (o.lifeTicks <= 0) spawnOrange()
+            return
+        }
+        val interval = (15000 / tickMs).coerceAtLeast(1)
+        if (tickCount % interval == 0L) spawnOrange()
+    }
+
+    private fun spawnOrange() {
+        var x: Int
+        var y: Int
+        var tries = 0
+        do {
+            x = Random.nextInt(cols)
+            y = Random.nextInt(rows)
+            tries++
+        } while (tries < 100 && (snake.any { it.first == x && it.second == y } ||
+                (x == foodX && y == foodY)))
+        orange = Orange(x, y, (10000 / tickMs).coerceAtLeast(1).toInt())
+    }
+
+    private fun eatOrange(o: Orange) {
+        orange = null
+        val poison = Random.nextInt(100) < 40
+        if (poison) {
+            poisonTicks = (8000 / tickMs).coerceAtLeast(1).toInt()
+            poisonCells.clear()
+            for (dx in -1..1) {
+                for (dy in -1..1) {
+                    val nx = o.x + dx
+                    val ny = o.y + dy
+                    if (nx in 0 until cols && ny in 0 until rows) {
+                        poisonCells.add(Pair(nx, ny))
+                    }
+                }
+            }
+        } else {
+            lives = (lives + 1).coerceAtMost(maxLives)
+            eatenOranges++
+        }
+        onOrange?.invoke(poison)
+        invalidate()
+    }
+
+    private fun updatePoison() {
+        if (poisonTicks <= 0) return
+        poisonTicks--
+        if (poisonTicks == 0) poisonCells.clear()
+    }
+
     private fun die() {
         if (!alive) return
-        alive = false
-        running = false
+        lives--
         onDie?.invoke()
+        if (lives <= 0) {
+            alive = false
+            running = false
+            invalidate()
+            return
+        }
+        alive = false
+        handler.removeCallbacks(tick)
+        handler.postDelayed({ resetAndContinue() }, 900)
+        invalidate()
+    }
+
+    private fun resetAndContinue() {
+        alive = true
+        projectiles.clear()
+        poisonCells.clear()
+        poisonTicks = 0
+        snake.clear()
+        snake.addLast(Pair(cols / 2, rows / 2))
+        snake.addLast(Pair(cols / 2, rows / 2 - 1))
+        dir = DOWN
+        nextDir = DOWN
+        placeFood()
+        running = true
+        handler.post(tick)
+        invalidate()
     }
 
     // ---------- отрисовка ----------
@@ -287,14 +414,15 @@ class GameView @JvmOverloads constructor(
         drawHud(canvas)
         drawGrid(canvas)
         drawFood(canvas)
+        drawOrange(canvas)
+        drawPoison(canvas)
         drawSnake(canvas)
         drawProjectiles(canvas)
         boss?.draw(canvas, cell, left, top)
 
         if (!alive) {
             paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.CENTER
-            paint.textSize = cell * 1.4f
+            paint.textAlign = Paint.Align.CENTERpaint.textSize = cell * 1.4f
             canvas.drawText("Игра окончена", width / 2f, height / 2f, paint)
             paint.textSize = cell * 0.55f
             canvas.drawText("Уровень $level · коснитесь, чтобы начать заново",
@@ -312,13 +440,30 @@ class GameView @JvmOverloads constructor(
 
         paint.textAlign = Paint.Align.RIGHT
         canvas.drawText("Счёт $score", width - 12f, cell * 0.85f, paint)
-        canvas.drawText("$coins ябл.", width - 12f, cell * 1.50f, paint)
+        paint.textAlign = Paint.Align.LEFT
+
+        // сердечки: заполненные = текущие жизни
+        val hs = cell * 0.42f
+        for (i in 0 until maxLives) {
+            val cx = width - 12f - (maxLives - i) * hs * 1.35f
+            val color = if (i < lives) heartColor else heartEmpty
+            drawHeart(canvas, cx, cell * 1.30f, hs, color)
+        }
+
+        paint.color = orangeColor
+        paint.textAlign = Paint.Align.LEFT
+        paint.textSize = cell * 0.42f
+        canvas.drawText("Апельсины: $eatenOranges", 12f, cell * 1.50f, paint)
+
+        paint.textAlign = Paint.Align.RIGHT
+        paint.color = Color.WHITE
+        canvas.drawText("$coins ябл.", width - 12f, cell * 2.35f, paint)
         paint.textAlign = Paint.Align.LEFT
 
         val b = boss ?: return
         val barW = width * 0.5f
         val barX = (width - barW) / 2f
-        val barY = cell * 1.15f
+        val barY = cell * 2.55f
 
         paint.color = Color.parseColor("#334155")
         rect.set(barX, barY, barX + barW, barY + cell * 0.32f)
@@ -336,13 +481,23 @@ class GameView @JvmOverloads constructor(
         paint.textAlign = Paint.Align.LEFT
     }
 
+    private fun drawHeart(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        paint.color = color
+        path.reset()
+        path.moveTo(cx, cy + r * 0.75f)
+        path.cubicTo(cx - r * 1.5f, cy - r * 0.25f, cx - r * 0.55f, cy - r * 1.1f, cx, cy - r * 0.35f)
+        path.cubicTo(cx + r * 0.55f, cy - r * 1.1f, cx + r * 1.5f, cy - r * 0.25f, cx, cy + r * 0.75f)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
     private fun drawGrid(canvas: Canvas) {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2f
         paint.color = gridColor
 
         val bottom = top + rows * cell
-        val right = left + cols * cell
+        val rightX = left + cols * cell
 
         for (c in 0..cols) {
             val x = left + c * cell
@@ -350,7 +505,7 @@ class GameView @JvmOverloads constructor(
         }
         for (r in 0..rows) {
             val y = top + r * cell
-            canvas.drawLine(left, y, right, y, paint)
+            canvas.drawLine(left, y, rightX, y, paint)
         }
         paint.style = Paint.Style.FILL
     }
@@ -361,6 +516,44 @@ class GameView @JvmOverloads constructor(
             left + foodX * cell + 1, top + foodY * cell + 1,
             left + (foodX + 1) * cell - 1, top + (foodY + 1) * cell - 1, paint
         )
+    }
+
+    private fun drawOrange(canvas: Canvas) {
+        val o = orange ?: return
+        val warn = (3000 / tickMs).coerceAtLeast(1)
+        if (o.lifeTicks < warn && (o.lifeTicks / 3) % 2 == 0) return
+
+        val cx = left + (o.x + 0.5f) * cell
+        val cy = top + (o.y + 0.5f) * val r = cell * 0.42f
+
+        paint.style = Paint.Style.FILL
+        paint.color = orangeColor
+        canvas.drawCircle(cx, cy, r, paint)
+        paint.color = Color.parseColor("#FB923C")
+        canvas.drawCircle(cx - r * 0.3f, cy - r * 0.3f, r * 0.28f, paint)
+
+        paint.color = orangeLeaf
+        path.reset()
+        path.moveTo(cx + r * 0.2f, cy - r * 0.85f)
+        path.lineTo(cx + r * 1.0f, cy - r * 1.15f)
+        path.lineTo(cx + r * 0.25f, cy - r * 1.15f)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    private fun drawPoison(canvas: Canvas) {
+        if (poisonTicks <= 0) return
+        val total = (8000 / tickMs).coerceAtLeast(1).toInt()
+        val alpha = (poisonTicks * 255 / total).coerceIn(60, 255)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(alpha, 74, 222, 128)
+        for (c in poisonCells) {
+            canvas.drawCircle(
+                left + (c.first + 0.5f) * cell,
+                top + (c.second + 0.5f) * cell,
+                cell * 0.52f, paint
+            )
+        }
     }
 
     private fun drawSnake(canvas: Canvas) {
@@ -421,8 +614,7 @@ class GameView @JvmOverloads constructor(
                     paint.color = Color.parseColor("#5D4037")
                     oval(canvas, cx - r * 0.8f, cy - r, cx + r * 0.8f, cy - r * 0.2f, paint.color)
                 }
-                else -> { // шишка
-                    paint.color = Color.parseColor("#6D4C41")
+                else -> { // paint.color = Color.parseColor("#6D4C41")
                     oval(canvas, cx - r * 0.6f, cy - r, cx + r * 0.6f, cy + r, paint.color)
                     paint.color = Color.parseColor("#4E342E")
                     for (i in 0 until 3) {
