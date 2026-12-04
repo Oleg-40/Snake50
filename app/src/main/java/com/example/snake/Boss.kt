@@ -15,7 +15,7 @@ data class Projectile(var x: Float, var y: Float, val type: Int) {
 class Boss(val def: Bosses.BossDef, val level: Int, val cols: Int) {
 
     var x = cols / 2f
-    var y = 1.3f
+    var y = 0.5f
     var hp = 5 + (level / 5) * 2
     val maxHp = hp
     var alive = true
