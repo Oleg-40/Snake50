@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
         up.setOnClickListener { gameView.turn(GameView.UP) }
         down.setOnClickListener { gameView.turn(GameView.DOWN) }
         left.setOnClickListener { gameView.turn(GameView.LEFT) }
+right.setOnClickListener { gameView.turn(GameView.RIGHT) }
 
         shop.setOnClickListener {
             startActivity(Intent(this, ShopActivity::class.java))
@@ -56,4 +57,4 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         sfx.release()
     }
-                                                
+}                               
