@@ -136,18 +136,14 @@ class GameView @JvmOverloads constructor(
     }
 
     // ---------- уровни ----------
-    private fun startLevel(newLevel: Int) {
+        private fun startLevel(newLevel: Int) {
         level = newLevel
         eaten = 0
         projectiles.clear()
-        reset()boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
+        reset()
+        boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
         goal = boss?.maxHp ?: (5 + level / 5)
         tickMs = 240L
-        val theme = themes[((level - 1) / 5) % themes.size]
-        bgColor = theme[0]
-        gridColor = theme[1]
-        onLevel?.invoke(level)
-    }
 
     private fun nextLevel() {
         startAtLevel = level + 1
@@ -290,14 +286,14 @@ class GameView @JvmOverloads constructor(
         drawProjectiles(canvas)
         boss?.draw(canvas, cell, left, top)
 
+        if (!alive) 
+                drawProjectiles(canvas)
+        boss?.draw(canvas, cell, left, top)
+
         if (!alive) {
-            paint.color = Color.WHITEpaint.textAlign = Paint.Align.CENTER
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
             paint.textSize = cell * 1.4f
-            canvas.drawText("Игра окончена", width / 2f, height / 2f, paint)
-            paint.textSize = cell * 0.55f
-            canvas.drawText("Уровень $level · коснитесь, чтобы начать заново",
-                width / 2f, height / 2f + cell * 1.8f, paint)
-            paint.textAlign = Paint.Align.LEFT
         }
     }
 
@@ -392,13 +388,14 @@ class GameView @JvmOverloads constructor(
                     path.lineTo(cx, cy + r)
                     path.lineTo(cx - r, cy)
                     path.close()
-                    canvas.drawPath(path, paint)paint.color = Color.WHITE
+                                        path.moveTo(cx, cy - r)
+                    path.lineTo(cx + r, cy)
+                    path.lineTo(cx, cy + r)
+                    path.lineTo(cx - r, cy)
+                    path.close()
+                    canvas.drawPath(path, paint)
+                    paint.color = Color.WHITE
                     canvas.drawCircle(cx - r * 0.2f, cy - r * 0.2f, r * 0.2f, paint)
-                }
-                2 -> {   // шип
-                    paint.color = Color.parseColor("#E0E0E0")
-                    path.reset()
-                    path.moveTo(cx, cy - r * 1.2f)
                     path.lineTo(cx + r * 0.7f, cy + r)
                     path.lineTo(cx - r * 0.7f, cy + r)
                     path.close()
