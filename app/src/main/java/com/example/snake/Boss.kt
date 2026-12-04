@@ -106,13 +106,12 @@ class Boss(val def: Bosses.BossDef, val level: Int, val cols: Int) {
         canvas.drawPath(path, paint)
     }
 
-private fun eyes(canvas: Canvas, cx: Float, cy: Float, dx: Float, dy: Float, size: Float, white: Int = Color.WHITE, pupil: Int = Color.parseColor("#1A1E18")
-for (side in intArrayOf(-1, 1)) {
+     private fun eyes(canvas: Canvas, cx: Float, cy: Float, dx: Float, dy: Float, size: Float, white: Int = Color.WHITE, pupil: Int = Color.parseColor("#1A1E18")) {
+        for (side in intArrayOf(-1, 1)) {
             circle(canvas, cx + side * dx, cy + dy, size, white)
             circle(canvas, cx + side * dx, cy + dy, size * 0.45f, pupil)
         }
     }
-
     // ---------- боссы ----------
     private fun drawCat(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val body = def.bodyColor
