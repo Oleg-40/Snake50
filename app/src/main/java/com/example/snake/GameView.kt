@@ -653,3 +653,42 @@ class GameView @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 }
+paint.color = Color.parseColor("#6D4C41")
+                    oval(canvas, cx - r * 0.6f, cy - r, cx + r * 0.6f, cy + r, paint.color)
+                    paint.color = Color.parseColor("#4E342E")
+                    for (i in 0 until 3) {
+                        canvas.drawRect(
+                            cx - r * 0.5f, cy - r * 0.6f + i * r * 0.5f,
+                            cx + r * 0.5f, cy - r * 0.5f + i * r * 0.5f, paint
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun oval(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, color: Int) {
+        paint.color = color
+        rect.set(l, t, r, b)
+        canvas.drawOval(rect, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            if (!alive) {
+                restart()
+                return true
+            }
+            val x = event.x
+            val y = event.y
+            when {
+                x < width / 3f && y < height / 2f -> turn(LEFT)
+                x > 2 * width / 3f && y < height / 2f -> turn(RIGHT)
+                y < height / 2f -> turn(UP)
+                else -> turn(DOWN)
+            }
+            return true
+        }
+        return super.onTouchEvent(event)
+    }
+}
