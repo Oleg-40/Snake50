@@ -58,7 +58,7 @@ class GameView @JvmOverloads constructor(
     private var level = 1
     private var eaten = 0
     private var goal = 5
-    private var tickMs = 120L
+    private var tickMs = 240L
     private var boss: Boss? = null
     private val projectiles = mutableListOf<Projectile>()
 
@@ -131,7 +131,7 @@ class GameView @JvmOverloads constructor(
         reset()
         boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
         goal = boss?.maxHp ?: (5 + level / 5)
-        tickMs = (120 - (level - 1) * 3).coerceAtLeast(70).toLong()
+        tickMs = 240L
         val theme = themes[((level - 1) / 5) % themes.size]
         bgColor = theme[0]
         gridColor = theme[1]
