@@ -134,7 +134,8 @@ class GameView @JvmOverloads constructor(
         tickMs = (120 - (level - 1) * 3).coerceAtLeast(70).toLong()
         val theme = themes[((level - 1) / 5) % themes.size]
         bgColor = theme[0]
-        gridColor = theme[1]onLevel?.invoke(level)
+        gridColor = theme[1]
+        onLevel?.invoke(level)
     }
 
     private fun nextLevel() {
@@ -283,7 +284,8 @@ class GameView @JvmOverloads constructor(
             paint.textSize = cell * 1.4f
             canvas.drawText("Игра окончена", width / 2f, height / 2f, paint)
             paint.textSize = cell * 0.55f
-            canvas.drawText("Уровень $level · коснитесь, чтобы начать заново",width / 2f, height / 2f + cell * 1.8f, paint)
+            canvas.drawText("Уровень $level · коснитесь, чтобы начать заново",
+                width / 2f, height / 2f + cell * 1.8f, paint)
             paint.textAlign = Paint.Align.LEFT
         }
     }
@@ -385,7 +387,8 @@ class GameView @JvmOverloads constructor(
                 }
                 2 -> {   // шип
                     paint.color = Color.parseColor("#E0E0E0")
-                    path.reset()path.moveTo(cx, cy - r * 1.2f)
+                    path.reset()
+                    path.moveTo(cx, cy - r * 1.2f)
                     path.lineTo(cx + r * 0.7f, cy + r)
                     path.lineTo(cx - r * 0.7f, cy + r)
                     path.close()
