@@ -103,7 +103,8 @@ class ShopActivity : AppCompatActivity() {
 
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICALrow.setPadding(12, 18, 12, 10)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(12, 18, 12, 10)
 
         val icon = TextView(this)
         icon.text = "Жизнь"
