@@ -1,0 +1,442 @@
+package com.example.snake
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.abs
+import kotlin.random.Random
+
+class GameView @JvmOverloads constructor(
+    context: Context, attrs: AttributeSet? = null
+) : View(context, attrs) {
+
+    companion object {
+        const val UP = 0
+        const val DOWN = 1
+        const val LEFT = 2
+        const val RIGHT = 3
+    }
+
+    private val cols = 20
+    private val rows = 28
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val themes = listOf(
+        intArrayOf(0xFF111827.toInt(), 0xFF243244.toInt()),
+        intArrayOf(0xFF10261A.toInt(), 0xFF204A32.toInt()),
+        intArrayOf(0xFF1E1B4B.toInt(), 0xFF3730A3.toInt()),
+        intArrayOf(0xFF2B1B12.toInt(), 0xFF4E342E.toInt()),
+        intArrayOf(0xFF3B0764.toInt(), 0xFF6B21A8.toInt())
+    )
+
+    private var bgColor = Color.parseColor("#111827")
+    private var gridColor = Color.parseColor("#243244")
+    private val foodColor = Color.parseColor("#EF4444")
+    private var headColor = Color.parseColor("#22C55E")
+    private var bodyColor = Color.parseColor("#16A34A")
+
+    private val snake = ArrayDeque<Pair<Int, Int>>()
+    private var foodX = 0
+    private var foodY = 0
+    private var dir = DOWN
+    private var nextDir = DOWN
+    private var score = 0
+    private var coins = 0
+    private var alive = true
+    private var running = false
+
+    private var level = 1
+    private var eaten = 0
+    private var goal = 5
+    private var tickMs = 120L
+    private var boss: Boss? = null
+    private val projectiles = mutableListOf<Projectile>()
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private val rect = RectF()
+    private var cell = 0f
+    private var left = 0f
+    private var top = 0f
+
+    var onScore: ((Int) -> Unit)? = null
+    var onLevel: ((Int) -> Unit)? = null
+    var onEat: (() -> Unit)? = null
+    var onDie: (() -> Unit)? = null
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (running && alive) {
+                step()
+                invalidate()
+                handler.postDelayed(this, tickMs)
+            }
+        }
+    }
+
+    init {
+        paint.style = Paint.Style.FILL
+        startLevel(1)
+    }
+
+    fun pause() {
+        running = false
+        handler.removeCallbacks(tick)
+    }
+
+    fun resume() {
+        if (!running) {
+            running = true
+            handler.post(tick)
+        }
+    }
+
+    fun restart() {
+        handler.removeCallbacks(tick)
+        score = 0
+        onScore?.invoke(score)
+        startLevel(1)
+        running = true
+        handler.post(tick)
+        invalidate()
+    }
+
+    fun setSkin(head: Int, body: Int) {
+        headColor = head
+        bodyColor = body
+        invalidate()
+    }
+
+    fun takeCoins(): Int {
+        val c = coins
+        coins = 0
+        return c
+    }
+
+    private fun startLevel(newLevel: Int) {
+        level = newLevel
+        eaten = 0
+        projectiles.clear()
+        reset()
+        boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
+        goal = boss?.maxHp ?: (5 + level / 5)
+        tickMs = (120 - (level - 1) * 3).coerceAtLeast(70).toLong()
+        val theme = themes[((level - 1) / 5) % themes.size]
+        bgColor = theme[0]
+        gridColor = theme[1]
+        onLevel?.invoke(level)
+    }
+
+    private fun nextLevel() {
+        startLevel(level + 1)
+    }
+
+    private fun reset() {snake.clear()
+        snake.addLast(Pair(cols / 2, rows / 2))
+        snake.addLast(Pair(cols / 2, rows / 2 - 1))
+        dir = DOWN
+        nextDir = DOWN
+        alive = true
+        placeFood()
+    }
+
+    private fun placeFood() {
+        do {
+            foodX = Random.nextInt(cols)
+            foodY = Random.nextInt(rows)
+        } while (snake.any { it.first == foodX && it.second == foodY })
+    }
+
+    fun turn(newDir: Int) {
+        val opposite = when (dir) {
+            UP -> DOWN
+            DOWN -> UP
+            LEFT -> RIGHT
+            else -> LEFT
+        }
+        if (newDir != opposite) nextDir = newDir
+    }
+
+    private fun step() {
+        moveSnake()
+        if (!alive) return
+        updateBoss()
+        updateProjectiles()
+    }
+
+    private fun moveSnake() {
+        dir = nextDir
+        val head = snake.first()
+        val nx = head.first + when (dir) {
+            UP -> 0
+            DOWN -> 0
+            LEFT -> -1
+            else -> 1
+        }
+        val ny = head.second + when (dir) {
+            UP -> -1
+            DOWN -> 1
+            else -> 0
+        }
+
+        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows ||
+            snake.any { it.first == nx && it.second == ny }
+        ) {
+            die()
+            return
+        }
+
+        snake.addFirst(Pair(nx, ny))
+        if (nx == foodX && ny == foodY) {
+            score++
+            coins++
+            onScore?.invoke(score)
+            eatApple()
+            placeFood()
+        } else {
+            snake.removeLast()
+        }
+    }
+
+    private fun eatApple() {
+        eaten++
+        onEat?.invoke()
+        val b = boss
+        if (b == null) {
+            if (eaten >= goal) nextLevel()
+            return
+        }
+        b.hit()
+        if (!b.alive || eaten >= goal) {
+            boss = null
+            nextLevel()
+        }
+    }
+
+    private fun updateBoss() {
+        val b = boss ?: return
+        val shot = b.tick()
+        if (shot != null) projectiles.add(shot)
+    }
+
+    private fun updateProjectiles() {
+        val it = projectiles.iterator()
+        while (it.hasNext()) {
+            val p = it.next()
+            p.y += 0.55f
+            if (p.y > rows + 1) {
+                it.remove()
+                continue
+            }
+            for (seg in snake) {
+                if (abs(p.x - seg.first) < 0.6f && abs(p.y - seg.second) < 0.6f) {
+                    die()
+                    return
+                }
+            }
+        }
+    }
+
+    private fun die() {
+        if (!alive) return
+        alive = false
+        running = false
+        onDie?.invoke()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        val hud = h * 0.08f
+        cell = minOf(w.toFloat() / cols, (h - hud) / rows)
+        left = (w - cols * cell) / 2f
+        top = hud + ((h - hud) - rows * cell) / 2f
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawColor(bgColor)
+        if (cell <= 0f) return
+
+        drawHud(canvas)
+        drawGrid(canvas)
+        drawFood(canvas)
+        drawSnake(canvas)
+        drawProjectiles(canvas)
+        boss?.draw(canvas, cell, left, top)
+
+        if (!alive) {
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = cell * 1.4f
+            canvas.drawText("Игра окончена", width / 2f, height / 2f, paint)
+            paint.textSize = cell * 0.55f
+            canvas.drawText("Уровень $level · коснитесь, чтобы начать заново",
+                width / 2f, height / 2f + cell * 1.8f, paint)
+            paint.textAlign = Paint.Align.LEFT
+        }
+    }
+
+    private fun drawHud(canvas: Canvas) {
+        paint.style = Paint.Style.FILLpaint.textAlign = Paint.Align.LEFT
+        paint.color = Color.WHITE
+        paint.textSize = cell * 0.62f
+        canvas.drawText("Уровень $level", 12f, cell * 0.85f, paint)
+
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("Счёт $score", width - 12f, cell * 0.85f, paint)
+        canvas.drawText("$coins ябл.", width - 12f, cell * 1.50f, paint)
+        paint.textAlign = Paint.Align.LEFT
+
+        val b = boss ?: return
+        val barW = width * 0.5f
+        val barX = (width - barW) / 2f
+        val barY = cell * 1.15f
+
+        paint.color = Color.parseColor("#334155")
+        rect.set(barX, barY, barX + barW, barY + cell * 0.32f)
+        canvas.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, paint)
+
+        paint.color = Color.parseColor("#EF4444")
+        val w = barW * (b.hp.toFloat() / b.maxHp)
+        rect.set(barX, barY, barX + w, barY + cell * 0.32f)
+        canvas.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, paint)
+
+        paint.color = Color.WHITE
+        paint.textSize = cell * 0.42f
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(b.def.name, width / 2f, barY + cell * 0.78f, paint)
+        paint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawGrid(canvas: Canvas) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = gridColor
+
+        val bottom = top + rows * cell
+        val right = left + cols * cell
+
+        for (c in 0..cols) {
+            val x = left + c * cell
+            canvas.drawLine(x, top, x, bottom, paint)
+        }
+        for (r in 0..rows) {
+            val y = top + r * cell
+            canvas.drawLine(left, y, right, y, paint)
+        }
+        paint.style = Paint.Style.FILL
+    }
+
+    private fun drawFood(canvas: Canvas) {
+        paint.color = foodColor
+        canvas.drawOval(
+            left + foodX * cell + 1, top + foodY * cell + 1,
+            left + (foodX + 1) * cell - 1, top + (foodY + 1) * cell - 1, paint
+        )
+    }
+
+    private fun drawSnake(canvas: Canvas) {
+        for (i in snake.indices) {
+            val c = snake[i]
+            paint.color = if (i == 0) headColor else bodyColor
+            canvas.drawRect(
+                left + c.first * cell, top + c.second * cell,
+                left + (c.first + 1) * cell - 2, top + (c.second + 1) * cell - 2, paint
+            )
+        }
+    }
+
+    private fun drawProjectiles(canvas: Canvas) {
+        for (p in projectiles) {
+            val cx = left + (p.x + 0.5f) * cell
+            val cy = top + (p.y + 0.5f) * cell
+            val r = cell * 0.42f
+            when (p.type) {
+                0 -> {
+                    paint.color = Color.parseColor("#9E9E9E")
+                    canvas.drawCircle(cx, cy, r, paint)
+                    paint.color = Color.parseColor("#757575")
+                    canvas.drawCircle(cx - r * 0.3f, cy - r * 0.3f, r * 0.35f, paint)
+                }
+                1 -> {
+                    paint.color = Color.parseColor("#81D4FA")
+                    path.reset()
+                    path.moveTo(cx, cy - r)
+                    path.lineTo(cx + r, cy)
+                    path.lineTo(cx, cy + r)
+                    path.lineTo(cx - r, cy)
+                    path.close()
+                    canvas.drawPath(path, paint)
+                    paint.color = Color.WHITE
+                    canvas.drawCircle(cx - r * 0.2f, cy - r * 0.2f, r * 0.2f, paint)
+                }
+                2 -> {
+                    paint.color = Color.parseColor("#E0E0E0")
+                    path.reset()
+                    path.moveTo(cx, cy - r * 1.2f)
+                    path.lineTo(cx + r * 0.7f, cy + r)
+                    path.lineTo(cx - r * 0.7f, cy + r)
+                    path.close()
+                    canvas.drawPath(path, paint)}
+                3 -> {
+                    paint.color = Color.parseColor("#B0BEC5")
+                    rect.set(cx - r * 0.8f, cy - r, cx + r * 0.8f, cy + r)
+                    canvas.drawRoundRect(rect, r * 0.3f, r * 0.3f, paint)
+                    paint.color = Color.parseColor("#EF5350")
+                    rect.set(cx - r * 0.8f, cy - r * 0.25f, cx + r * 0.8f, cy + r * 0.25f)
+                    canvas.drawRect(rect, paint)
+                }
+                4 -> {
+                    paint.color = Color.parseColor("#8D6E63")
+                    oval(canvas, cx - r * 0.7f, cy - r * 0.3f, cx + r * 0.7f, cy + r, paint.color)
+                    paint.color = Color.parseColor("#5D4037")
+                    oval(canvas, cx - r * 0.8f, cy - r, cx + r * 0.8f, cy - r * 0.2f, paint.color)
+                }
+                else -> {
+                    paint.color = Color.parseColor("#6D4C41")
+                    oval(canvas, cx - r * 0.6f, cy - r, cx + r * 0.6f, cy + r, paint.color)
+                    paint.color = Color.parseColor("#4E342E")
+                    for (i in 0 until 3) {
+                        canvas.drawRect(
+                            cx - r * 0.5f, cy - r * 0.6f + i * r * 0.5f,
+                            cx + r * 0.5f, cy - r * 0.5f + i * r * 0.5f, paint
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun oval(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, color: Int) {
+        paint.color = color
+        rect.set(l, t, r, b)
+        canvas.drawOval(rect, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            if (!alive) {
+                restart()
+                return true
+            }
+            val x = event.x
+            val y = event.y
+            when {
+                x < width / 3f && y < height / 2f -> turn(LEFT)
+                x > 2 * width / 3f && y < height / 2f -> turn(RIGHT)
+                y < height / 2f -> turn(UP)
+                else -> turn(DOWN)
+            }
+            return true
+        }
+        return super.onTouchEvent(event)
+    }
+}
