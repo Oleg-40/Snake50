@@ -39,14 +39,15 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         val p = getSharedPreferences("snake", MODE_PRIVATE)
-        val head = Shop.byId(p.getString("skin", "classic") ?: "classic").head
-        val body = Shop.byId(p.getString("skin", "classic") ?: "classic").body
-        gameView.setSkin(head, body)
+        val skin = Shop.byId(p.getString("skin", "classic") ?: "classic")
+        gameView.setSkin(skin.head, skin.body)
         gameView.resume()
     }
 
     override fun onPause() {
         super.onPause()
+        val prefs = getSharedPreferences("snake", MODE_PRIVATE)
+        prefs.edit().putInt("coins", prefs.getInt("coins", 0) + gameView.takeCoins()).apply()
         gameView.pause()
     }
 
