@@ -1,25 +1,25 @@
-package com.snake.two
+package com.example.snake
 
-/** Магазин скинов: покупка за яблоки */
+/** Скин змейки: цвет головы и тела, цена в яблоках. */
+data class Skin(
+    val id: String,
+    val name: String,
+    val head: Int,
+    val body: Int,
+    val price: Int
+)
+
 object Shop {
 
-    data class Skin(
-        val id: String,
-        val name: String,
-        val price: Int,
-        val bodyColor: Int,
-        val headColor: Int
-    )
-
     val SKINS = listOf(
-        Skin("classic", "Классика", 0, 0xFF8BC34A.toInt(), 0xFFFFFFFF.toInt()),
-        Skin("gold", "Золотая", 50, 0xFFFFD54F.toInt(), 0xFFFFF8E1.toInt()),
-        Skin("fire", "Огненная", 120, 0xFFFF7043.toInt(), 0xFFFFEB3B.toInt()),
-        Skin("ice", "Ледяная", 200, 0xFF4FC3F7.toInt(), 0xFFE1F5FE.toInt()),
-        Skin("shadow", "Тень", 320, 0xFF616161.toInt(), 0xFFBDBDBD.toInt()),
-        Skin("neon", "Неон", 500, 0xFF00E676.toInt(), 0xFFE040FB.toInt()),
-        Skin("cosmos", "Космос", 800, 0xFF7C4DFF.toInt(), 0xFFFFFFFF.toInt())
+        Skin("classic", "Классика", 0xFF22C55E.toInt(), 0xFF16A34A.toInt(), 0),
+        Skin("ice", "Лёд", 0xFF93C5FD.toInt(), 0xFF3B82F6.toInt(), 30),
+        Skin("fire", "Огонь", 0xFFF97316.toInt(), 0xFFDC2626.toInt(), 60),
+        Skin("gold", "Золото", 0xFFFDE047.toInt(), 0xFFEAB308.toInt(), 100),
+        Skin("toxic", "Токсин", 0xFFA3E635.toInt(), 0xFF65A30D.toInt(), 150),
+        Skin("ghost", "Призрак", 0xFFE5E7EB.toInt(), 0xFF9CA3AF.toInt(), 220),
+        Skin("void", "Пустота", 0xFFA78BFA.toInt(), 0xFF6D28D9.toInt(), 300)
     )
 
-    fun byId(id: String?): Skin = SKINS.firstOrNull { it.id == id } ?: SKINS[0]
+    fun byId(id: String): Skin = SKINS.firstOrNull { it.id == id } ?: SKINS[0]
 }
