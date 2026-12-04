@@ -29,12 +29,13 @@ class GameView @JvmOverloads constructor(
     private val rows = 28
     private val handler = Handler(Looper.getMainLooper())
 
+    // палитры локаций: меняются каждые 5 уровней
     private val themes = listOf(
-        intArrayOf(0xFF111827.toInt(), 0xFF243244.toInt()),
-        intArrayOf(0xFF10261A.toInt(), 0xFF204A32.toInt()),
-        intArrayOf(0xFF1E1B4B.toInt(), 0xFF3730A3.toInt()),
-        intArrayOf(0xFF2B1B12.toInt(), 0xFF4E342E.toInt()),
-        intArrayOf(0xFF3B0764.toInt(), 0xFF6B21A8.toInt())
+        intArrayOf(0xFF111827.toInt(), 0xFF243244.toInt()), // ночь
+        intArrayOf(0xFF10261A.toInt(), 0xFF204A32.toInt()), // лес
+        intArrayOf(0xFF1E1B4B.toInt(), 0xFF3730A3.toInt()), // сумерки
+        intArrayOf(0xFF2B1B12.toInt(), 0xFF4E342E.toInt()), // пустыня
+        intArrayOf(0xFF3B0764.toInt(), 0xFF6B21A8.toInt())  // логово
     )
 
     private var bgColor = Color.parseColor("#111827")
@@ -53,10 +54,12 @@ class GameView @JvmOverloads constructor(
     private var alive = true
     private var running = false
 
+    // уровни и боссы
     private var level = 1
+    private var startAtLevel = 1
     private var eaten = 0
     private var goal = 5
-    private var tickMs = 120L
+    private var tickMs = 240L
     private var boss: Boss? = null
     private val projectiles = mutableListOf<Projectile>()
 
@@ -84,7 +87,7 @@ class GameView @JvmOverloads constructor(
 
     init {
         paint.style = Paint.Style.FILL
-        startLevel(1)
+        startLevel(startAtLevel)
     }
 
     fun pause() {
@@ -103,7 +106,18 @@ class GameView @JvmOverloads constructor(
         handler.removeCallbacks(tick)
         score = 0
         onScore?.invoke(score)
-        startLevel(1)
+        startLevel(startAtLevel)
+        running = true
+        handler.post(tick)
+        invalidate()
+    }
+
+    fun startAt(l: Int) {
+        startAtLevel = l.coerceAtLeast(1)
+        handler.removeCallbacks(tick)
+        score = 0
+        onScore?.invoke(score)
+        startLevel(startAtLevel)
         running = true
         handler.post(tick)
         invalidate()
@@ -121,6 +135,7 @@ class GameView @JvmOverloads constructor(
         return c
     }
 
+    // ---------- уровни ----------
     private fun startLevel(newLevel: Int) {
         level = newLevel
         eaten = 0
@@ -128,7 +143,7 @@ class GameView @JvmOverloads constructor(
         reset()
         boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
         goal = boss?.maxHp ?: (5 + level / 5)
-        tickMs = (120 - (level - 1) * 3).coerceAtLeast(70).toLong()
+        tickMs = 240L
         val theme = themes[((level - 1) / 5) % themes.size]
         bgColor = theme[0]
         gridColor = theme[1]
@@ -136,10 +151,12 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun nextLevel() {
+        startAtLevel = level + 1
         startLevel(level + 1)
     }
 
-    private fun reset() {snake.clear()
+    private fun reset() {
+        snake.clear()
         snake.addLast(Pair(cols / 2, rows / 2))
         snake.addLast(Pair(cols / 2, rows / 2 - 1))
         dir = DOWN
@@ -211,6 +228,7 @@ class GameView @JvmOverloads constructor(
         onEat?.invoke()
         val b = boss
         if (b == null) {
+            // уровень без босса: собрать нужное число яблок
             if (eaten >= goal) nextLevel()
             return
         }
@@ -252,6 +270,7 @@ class GameView @JvmOverloads constructor(
         onDie?.invoke()
     }
 
+    // ---------- отрисовка ----------
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         val hud = h * 0.08f
@@ -285,7 +304,8 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun drawHud(canvas: Canvas) {
-        paint.style = Paint.Style.FILLpaint.textAlign = Paint.Align.LEFT
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.LEFT
         paint.color = Color.WHITE
         paint.textSize = cell * 0.62f
         canvas.drawText("Уровень $level", 12f, cell * 0.85f, paint)
@@ -360,13 +380,13 @@ class GameView @JvmOverloads constructor(
             val cy = top + (p.y + 0.5f) * cell
             val r = cell * 0.42f
             when (p.type) {
-                0 -> {
+                0 -> {   // камень
                     paint.color = Color.parseColor("#9E9E9E")
                     canvas.drawCircle(cx, cy, r, paint)
                     paint.color = Color.parseColor("#757575")
                     canvas.drawCircle(cx - r * 0.3f, cy - r * 0.3f, r * 0.35f, paint)
                 }
-                1 -> {
+                1 -> {   // лёд
                     paint.color = Color.parseColor("#81D4FA")
                     path.reset()
                     path.moveTo(cx, cy - r)
@@ -378,15 +398,16 @@ class GameView @JvmOverloads constructor(
                     paint.color = Color.WHITE
                     canvas.drawCircle(cx - r * 0.2f, cy - r * 0.2f, r * 0.2f, paint)
                 }
-                2 -> {
+                2 -> {   // шип
                     paint.color = Color.parseColor("#E0E0E0")
                     path.reset()
                     path.moveTo(cx, cy - r * 1.2f)
                     path.lineTo(cx + r * 0.7f, cy + r)
                     path.lineTo(cx - r * 0.7f, cy + r)
                     path.close()
-                    canvas.drawPath(path, paint)}
-                3 -> {
+                    canvas.drawPath(path, paint)
+                }
+                3 -> {   // консерва
                     paint.color = Color.parseColor("#B0BEC5")
                     rect.set(cx - r * 0.8f, cy - r, cx + r * 0.8f, cy + r)
                     canvas.drawRoundRect(rect, r * 0.3f, r * 0.3f, paint)
@@ -394,13 +415,13 @@ class GameView @JvmOverloads constructor(
                     rect.set(cx - r * 0.8f, cy - r * 0.25f, cx + r * 0.8f, cy + r * 0.25f)
                     canvas.drawRect(rect, paint)
                 }
-                4 -> {
+                4 -> {   // жёлудь
                     paint.color = Color.parseColor("#8D6E63")
                     oval(canvas, cx - r * 0.7f, cy - r * 0.3f, cx + r * 0.7f, cy + r, paint.color)
                     paint.color = Color.parseColor("#5D4037")
                     oval(canvas, cx - r * 0.8f, cy - r, cx + r * 0.8f, cy - r * 0.2f, paint.color)
                 }
-                else -> {
+                else -> { // шишка
                     paint.color = Color.parseColor("#6D4C41")
                     oval(canvas, cx - r * 0.6f, cy - r, cx + r * 0.6f, cy + r, paint.color)
                     paint.color = Color.parseColor("#4E342E")
