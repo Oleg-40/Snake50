@@ -29,7 +29,6 @@ class MainActivity : AppCompatActivity() {
         up.setOnClickListener { gameView.turn(GameView.UP) }
         down.setOnClickListener { gameView.turn(GameView.DOWN) }
         left.setOnClickListener { gameView.turn(GameView.LEFT) }
-        right.setOnClickListener { gameView.turn(GameView.RIGHT) }
 
         shop.setOnClickListener {
             startActivity(Intent(this, ShopActivity::class.java))
@@ -41,7 +40,9 @@ class MainActivity : AppCompatActivity() {
         val p = getSharedPreferences("snake", MODE_PRIVATE)
         val skin = Shop.byId(p.getString("skin", "classic") ?: "classic")
         gameView.setSkin(skin.head, skin.body)
-        gameView.resume()
+        val saved = p.getInt("level", 1)
+        gameView.onLevel = { lvl -> p.edit().putInt("level", lvl).apply() }
+        gameView.startAt(saved)
     }
 
     override fun onPause() {
@@ -55,4 +56,4 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         sfx.release()
     }
-}
+                                                
