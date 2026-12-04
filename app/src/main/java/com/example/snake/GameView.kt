@@ -136,7 +136,7 @@ class GameView @JvmOverloads constructor(
     }
 
     // ---------- уровни ----------
-        private fun startLevel(newLevel: Int) {
+            private fun startLevel(newLevel: Int) {
         level = newLevel
         eaten = 0
         projectiles.clear()
@@ -144,11 +144,13 @@ class GameView @JvmOverloads constructor(
         boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
         goal = boss?.maxHp ?: (5 + level / 5)
         tickMs = 240L
-                    val theme = themes[((level - 1) / 5) % themes.size]
+        val theme = themes[((level - 1) / 5) % themes.size]
         bgColor = theme[0]
         gridColor = theme[1]
         onLevel?.invoke(level)
-        }
+    }
+
+    private fun nextLevel() {
 
     private fun nextLevel() {
         startAtLevel = level + 1
