@@ -1,6 +1,7 @@
 package com.example.snake
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -36,7 +37,7 @@ class ShopActivity : AppCompatActivity() {
         val owned = p.getStringSet("owned", setOf("classic")) ?: setOf("classic")
         val current = p.getString("skin", "classic") ?: "classic"
 
-        coinsText.text = "Яблок: $coins"
+        coinsText.text = "Яблок: $coins · апельсинов: ${p.getInt("oranges", 0)}"
 
         for (skin in Shop.SKINS) {
             val isOwned = owned.contains(skin.id)
@@ -90,9 +91,79 @@ class ShopActivity : AppCompatActivity() {
                 }
             }
             row.addView(btn)
-
             skinList.addView(row)
         }
+
+        addLivesRow(p)
+    }
+
+    /** Товар «дополнительная жизнь»: 15 яблок или яблоки + апельсины (1 апельсин = 0,5 яблока). */
+    private fun addLivesRow(p: SharedPreferences) {
+        val bought = p.getInt("boughtLives", 0)
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICALrow.setPadding(12, 18, 12, 10)
+
+        val icon = TextView(this)
+        icon.text = "Жизнь"
+        icon.setTextColor(Color.parseColor("#EF4444"))
+        icon.textSize = 15f
+        row.addView(icon)
+
+        val name = TextView(this)
+        name.text = "Доп. жизнь ($bought/5)"
+        name.setTextColor(Color.WHITE)
+        name.textSize = 17f
+        val nlp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        nlp.leftMargin = dp(12)
+        name.layoutParams = nlp
+        row.addView(name)
+
+        val btn = Button(this)
+        btn.text = "15"
+        if (bought >= 5) btn.isEnabled = false
+        btn.setOnClickListener {
+            val c = p.getInt("coins", 0)
+            val b = p.getInt("boughtLives", 0)
+            val o = p.getInt("oranges", 0)
+            val price = 15
+
+            when {
+                b >= 5 -> coinsText.text = "Куплено максимум: 5"
+                c >= price -> {
+                    p.edit()
+                        .putInt("coins", c - price)
+                        .putInt("boughtLives", b + 1)
+                        .apply()
+                    buildList()
+                }
+                else -> {
+                    // не хватает яблок: добираем апельсинами, 2 апельсина = 1 яблоко
+                    val need = price - c
+                    val parts = need * 2
+                    if (o >= parts) {
+                        var rest = o - parts
+                        var bonus = 0
+                        if (rest % 2 == 1) {
+                            bonus = 1
+                            rest -= 1
+                        }
+                        p.edit()
+                            .putInt("coins", bonus)
+                            .putInt("oranges", rest)
+                            .putInt("boughtLives", b + 1)
+                            .apply()
+                        buildList()
+                    } else {
+                        coinsText.text =
+                            "Не хватает ${need - o / 2} яблок или ${parts - o} апельсинов"
+                    }
+                }
+            }
+        }
+        row.addView(btn)
+        skinList.addView(row)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
