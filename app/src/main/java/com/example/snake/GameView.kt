@@ -56,6 +56,7 @@ class GameView @JvmOverloads constructor(
 
     // уровни и боссы
     private var level = 1
+    private var startAtLevel = 1
     private var eaten = 0
     private var goal = 5
     private var tickMs = 240L
@@ -86,7 +87,7 @@ class GameView @JvmOverloads constructor(
 
     init {
         paint.style = Paint.Style.FILL
-        startLevel(1)
+        startLevel(startAtLevel)
     }
 
     fun pause() {
@@ -105,7 +106,18 @@ class GameView @JvmOverloads constructor(
         handler.removeCallbacks(tick)
         score = 0
         onScore?.invoke(score)
-        startLevel(1)
+        startLevel(startAtLevel)
+        running = true
+        handler.post(tick)
+        invalidate()
+    }
+
+    fun startAt(l: Int) {
+        startAtLevel = l.coerceAtLeast(1)
+        handler.removeCallbacks(tick)
+        score = 0
+        onScore?.invoke(score)
+        startLevel(startAtLevel)
         running = true
         handler.post(tick)
         invalidate()
@@ -128,8 +140,7 @@ class GameView @JvmOverloads constructor(
         level = newLevel
         eaten = 0
         projectiles.clear()
-        reset()
-        boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
+        reset()boss = Bosses.forLevel(level)?.let { Boss(it, level, cols) }
         goal = boss?.maxHp ?: (5 + level / 5)
         tickMs = 240L
         val theme = themes[((level - 1) / 5) % themes.size]
@@ -139,6 +150,7 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun nextLevel() {
+        startAtLevel = level + 1
         startLevel(level + 1)
     }
 
@@ -279,8 +291,7 @@ class GameView @JvmOverloads constructor(
         boss?.draw(canvas, cell, left, top)
 
         if (!alive) {
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.CENTER
+            paint.color = Color.WHITEpaint.textAlign = Paint.Align.CENTER
             paint.textSize = cell * 1.4f
             canvas.drawText("Игра окончена", width / 2f, height / 2f, paint)
             paint.textSize = cell * 0.55f
@@ -381,8 +392,7 @@ class GameView @JvmOverloads constructor(
                     path.lineTo(cx, cy + r)
                     path.lineTo(cx - r, cy)
                     path.close()
-                    canvas.drawPath(path, paint)
-                    paint.color = Color.WHITE
+                    canvas.drawPath(path, paint)paint.color = Color.WHITE
                     canvas.drawCircle(cx - r * 0.2f, cy - r * 0.2f, r * 0.2f, paint)
                 }
                 2 -> {   // шип
