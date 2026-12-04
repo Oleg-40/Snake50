@@ -25,11 +25,12 @@ class MainActivity : AppCompatActivity() {
 
         gameView.onEat = { sfx.eat() }
         gameView.onDie = { sfx.die() }
+        gameView.onOrange = { poison -> if (poison) sfx.die() else sfx.eat() }
 
         up.setOnClickListener { gameView.turn(GameView.UP) }
         down.setOnClickListener { gameView.turn(GameView.DOWN) }
         left.setOnClickListener { gameView.turn(GameView.LEFT) }
-right.setOnClickListener { gameView.turn(GameView.RIGHT) }
+        right.setOnClickListener { gameView.turn(GameView.RIGHT) }
 
         shop.setOnClickListener {
             startActivity(Intent(this, ShopActivity::class.java))
@@ -41,15 +42,18 @@ right.setOnClickListener { gameView.turn(GameView.RIGHT) }
         val p = getSharedPreferences("snake", MODE_PRIVATE)
         val skin = Shop.byId(p.getString("skin", "classic") ?: "classic")
         gameView.setSkin(skin.head, skin.body)
-        val saved = p.getInt("level", 1)
+        gameView.setBoughtLives(p.getInt("boughtLives", 0))
         gameView.onLevel = { lvl -> p.edit().putInt("level", lvl).apply() }
-        gameView.startAt(saved)
+        gameView.startAt(p.getInt("level", 1))
     }
 
     override fun onPause() {
         super.onPause()
         val prefs = getSharedPreferences("snake", MODE_PRIVATE)
-        prefs.edit().putInt("coins", prefs.getInt("coins", 0) + gameView.takeCoins()).apply()
+        prefs.edit()
+            .putInt("coins", prefs.getInt("coins", 0) + gameView.takeCoins())
+            .putInt("oranges", prefs.getInt("oranges", 0) + gameView.takeOranges())
+            .apply()
         gameView.pause()
     }
 
@@ -57,4 +61,4 @@ right.setOnClickListener { gameView.turn(GameView.RIGHT) }
         super.onDestroy()
         sfx.release()
     }
-}                               
+}
