@@ -2,6 +2,7 @@ package com.example.snake
 
 import android.os.Bundle
 import android.widget.Button
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -13,13 +14,18 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        sfx = Sfx(this)
         gameView = findViewById(R.id.gameView)
+        val levelText = findViewById<TextView>(R.id.level)
+        val up = findViewById<Button>(R.id.up)
+        val down = findViewById<Button>(R.id.down)
+        val left = findViewById<Button>(R.id.left)
+        val right = findViewById<Button>(R.id.right)
 
-        val up: Button = findViewById(R.id.up)
-        val down: Button = findViewById(R.id.down)
-        val left: Button = findViewById(R.id.left)
-        val right: Button = findViewById(R.id.right)
+        sfx = Sfx(this)
+
+        gameView.onLevel = { level -> levelText.text = "Уровень $level" }
+        gameView.onEat = { sfx.eat() }
+        gameView.onDie = { sfx.die() }
 
         up.setOnClickListener { gameView.turn(GameView.UP) }
         down.setOnClickListener { gameView.turn(GameView.DOWN) }
@@ -35,6 +41,10 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         gameView.pause()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
         sfx.release()
     }
 }
